@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام تقارير الفرز - م. معاذ المناصير</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-900 font-sans">
+
+    <div class="max-w-3xl mx-auto my-10 bg-white shadow-2xl rounded-xl overflow-hidden">
+        <div class="bg-green-800 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold">النظام المتكامل لإعداد تقارير الفرز</h1>
+            <p class="text-green-100 opacity-80 mt-1">دائرة الدراسات البيئية | أمانة عمان الكبرى</p>
+        </div>
+
+        <div class="p-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">اليوم</label>
+                    <input type="text" id="day" placeholder="الأحد" class="w-full border-2 border-gray-200 p-2 rounded-lg focus:border-green-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">التاريخ</label>
+                    <input type="date" id="date" class="w-full border-2 border-gray-200 p-2 rounded-lg focus:border-green-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">المنطقة</label>
+                    <input type="text" id="area" placeholder="منطقة بسمان" class="w-full border-2 border-gray-200 p-2 rounded-lg focus:border-green-500 outline-none">
+                </div>
+            </div>
+
+            <hr class="mb-8">
+
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-green-800">إضافة بيانات النقطة</h2>
+                    <span id="counter" class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full">النقاط الحالية: 0</span>
+                </div>
+                
+                <input type="number" id="pointNum" placeholder="رقم النقطة" class="w-full border-2 border-gray-200 p-2 rounded-lg">
+                <textarea id="notes" placeholder="اكتب الملاحظات الفنية هنا..." class="w-full border-2 border-gray-200 p-2 rounded-lg h-28"></textarea>
+                
+                <div class="relative border-2 border-dashed border-gray-300 p-4 text-center rounded-lg hover:bg-gray-50 transition">
+                    <input type="file" id="photo" accept="image/*" capture="environment" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    <div class="text-gray-500">
+                        <span class="block">📸 اضغط لتصوير أو رفع صورة</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button onclick="savePoint()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-md">حفظ وإضافة نقطة جديدة</button>
+                    <button onclick="generateDoc()" class="flex-1 bg-green-700 hover:bg-green-800 text-white font-bold py-3 rounded-lg shadow-md">تصدير تقرير Word</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-50 p-4 text-center text-xs text-gray-400 border-t">
+            جميع الحقوق محفوظة &copy; دائرة الدراسات البيئية / م. معاذ المناصير
+        </div>
+    </div>
+
+    <script>
+        let collectedData = [];
+
+        function savePoint() {
+            const pNum = document.getElementById('pointNum').value;
+            const pNotes = document.getElementById('notes').value;
+            const pFile = document.getElementById('photo').files;
+
+            if(!pNum || !pNotes) {
+                alert("الرجاء تعبئة رقم النقطة والملاحظات");
+                return;
+            }
+
+            // قراءة الصورة وتحويلها لـ Base64 لسهولة التعامل
+            if (pFile) {
+                const reader = new FileReader();
+                reader.onloadend = function() {
+                    collectedData.push({ num: pNum, notes: pNotes, img: reader.result });
+                    updateUI();
+                }
+                reader.readAsDataURL(pFile);
+            } else {
+                collectedData.push({ num: pNum, notes: pNotes, img: null });
+                updateUI();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('counter').innerText = "النقاط الحالية: " + collectedData.length;
+            document.getElementById('pointNum').value = parseInt(document.getElementById('pointNum').value || 0) + 1;
+            document.getElementById('notes').value = "";
+            document.getElementById('photo').value = "";
+            alert("تم حفظ النقطة بنجاح");
+        }
+
+        async function generateDoc() {
+            if(collectedData.length === 0) {
+                alert("لا يوجد بيانات لتصديرها!");
+                return;
+            }
+
+            const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, AlignmentType, TextRun } = docx;
+            
+            const area = document.getElementById('area').value || ".........";
+            const day = document.getElementById('day').value || ".........";
+            const date = document.getElementById('date').value || ".........";
+
+            const doc = new Document({
+                sections: [{
+                    properties: {},
+                    children: [
+                        new Paragraph({
+                            alignment: AlignmentType.CENTER,
+                            children: [
+                                new TextRun({ text: "تقرير مشروع الفرز من المصدر", bold: true, size: 32, color: "15803d" }),
+                            ],
+                        }),
+                        new Paragraph({
+                            alignment: AlignmentType.RIGHT,
+                            spacing: { before: 400, after: 400 },
+                            children: [
+                                new TextRun({ 
+                                    text: `يمثل هذا التقرير الرصيد الميداني لعمليات الفرز من المصدر المنفذة في منطقة (${area}) ليوم (${day}) الموافق (${date}). يأتي هذا العمل لضمان مطابقة الإجراءات المتبعة للمعايير البيئية المعتمدة وتحديد فرص التحسين في إدارة النفايات الصلبة، بما يضمن استدامة الموارد وتقليل الأثر البيئي في مدينة عمان.`,
+                                    size: 24 
+                                }),
+                            ],
+                        }),
+                        new Table({
+                            width: { size: 100, type: WidthType.PERCENTAGE },
+                            rows: [
+                                new TableRow({
+                                    children: [
+                                        new TableCell({ children: [new Paragraph({ text: "رقم النقطة", alignment: AlignmentType.CENTER })] }),
+                                        new TableCell({ children: [new Paragraph({ text: "الملاحظات الفنية", alignment: AlignmentType.CENTER })] }),
+                                    ],
+                                }),
+                                ...collectedData.map(p => new TableRow({
+                                    children: [
+                                        new TableCell({ children: [new Paragraph({ text: p.num, alignment: AlignmentType.CENTER })] }),
+                                        new TableCell({ children: [new Paragraph({ text: p.notes, alignment: AlignmentType.RIGHT })] }),
+                                    ],
+                                }))
+                            ],
+                        }),
+                        new Paragraph({
+                            alignment: AlignmentType.LEFT,
+                            spacing: { before: 1000 },
+                            children: [
+                                new TextRun({ text: "إعداد المهندس: معاذ المناصير", bold: true }),
+                                new TextRun({ text: "\nدائرة الدراسات البيئية", break: 1 }),
+                            ],
+                        }),
+                    ],
+                }],
+            });
+
+            Packer.toBlob(doc).then(blob => {
+                saveAs(blob, `تقرير_الفرز_${area}.docx`);
+            });
+        }
+    </script>
+</body>
+</html>
